@@ -8,12 +8,18 @@ use GlpiPlugin\Loandashboard\Chart;
 use GlpiPlugin\Loandashboard\Menu;
 use GlpiPlugin\Loandashboard\Settings;
 use GlpiPlugin\Loandashboard\Stats;
+use Glpi\Exception\Http\AccessDeniedHttpException;
 
-Session::checkRight('computer', READ);
+Session::checkLoginUser();
+if (!Settings::canViewDashboard()) {
+    throw new AccessDeniedHttpException('Loan Dashboard: no access for this profile');
+}
 
 global $CFG_GLPI;
 
 $self = Menu::getSearchURL();
+// embed=1: shown inside the Home page tab (no GLPI menu, frame resizes itself)
+$embed = !empty($_GET['embed']);
 
 /* --------------------------------------------------------------- filters */
 $days = max(1, min(365, (int) ($_GET['days'] ?? 30)));
@@ -82,6 +88,7 @@ $params = array_filter([
     'from'     => $period === 'custom' ? $from->format('Y-m-d') : null,
     'to'       => $period === 'custom' ? $to->format('Y-m-d') : null,
     'days'     => $days !== 30 ? $days : null,
+    'embed'    => $embed ? 1 : null,
 ], static fn($v) => $v !== null);
 $link = static fn(array $extra = []): string => $self . '?' . http_build_query(array_merge($params, $extra));
 
@@ -108,9 +115,14 @@ if (($_GET['export'] ?? '') === 'csv') {
     return;
 }
 
-Html::header('Loan Dashboard', '', 'tools', Menu::class);
+if ($embed) {
+    Html::popHeader('Loan Dashboard');
+} else {
+    Html::header('Loan Dashboard', '', 'tools', Menu::class);
+}
 
 $e   = static fn($s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+$top = $embed ? ' target="_top"' : ''; // links leaving the dashboard open in the whole window
 $t   = Stats::totals();
 $mon = Stats::monthlyRange($from, $to);
 $rows = Stats::listOf($listKind, $listMin);
@@ -123,6 +135,8 @@ $compUrl = $CFG_GLPI['root_doc'] . '/front/computer.form.php?id=';
 echo <<<CSS
 <style>
 .ld-wrap { max-width: 1400px; }
+body.ld-embed, body.ld-embed #page { background: transparent; }
+body.ld-embed .ld-wrap { max-width: none; padding: 0; }
 .ld-kpi { display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .ld-kpi a { text-decoration:none; color:inherit; }
 .ld-kpi .card { border-left: 4px solid var(--c, #868e96); height: 100%; }
@@ -147,7 +161,7 @@ echo <<<CSS
 </style>
 CSS;
 
-echo '<div class="container-fluid ld-wrap mt-3">';
+echo '<div class="container-fluid ld-wrap ' . ($embed ? 'mt-0' : 'mt-3') . '">';
 
 /* header */
 $opt = static function (array $items, int|string $selected, string $all = '') use ($e): string {
@@ -160,10 +174,11 @@ $opt = static function (array $items, int|string $selected, string $all = '') us
 
 echo '<div class="d-flex flex-wrap align-items-center gap-2 mb-3">'
     . '<h2 class="m-0 me-auto"><i class="ti ti-chart-pie me-2"></i>Loan Dashboard</h2>'
+    . ($embed ? '<a class="btn btn-outline-secondary ld-noprint" target="_top" href="' . $e($self) . '"><i class="ti ti-external-link me-1"></i>Full page</a>' : '')
     . '<a class="btn btn-outline-secondary ld-noprint" href="' . $e($link(['view' => $view, 'export' => 'csv'])) . '"><i class="ti ti-file-spreadsheet me-1"></i>Export CSV</a>'
     . '<button class="btn btn-outline-secondary ld-noprint" onclick="window.print()"><i class="ti ti-printer me-1"></i>Print / PDF</button>';
 if ($isAdmin) {
-    echo '<a class="btn btn-outline-secondary ld-noprint" href="' . $e($cfgUrl) . '" title="Settings"><i class="ti ti-settings"></i></a>';
+    echo '<a class="btn btn-outline-secondary ld-noprint" href="' . $e($cfgUrl) . '"' . $top . ' title="Settings"><i class="ti ti-settings"></i></a>';
 }
 echo '</div>';
 
@@ -171,6 +186,7 @@ echo '</div>';
 echo '<div class="card mb-3 ld-filters ld-noprint"><div class="card-body py-2">'
     . '<form method="get" action="' . $e($self) . '" class="row g-2 align-items-end" id="ld-filter-form">'
     . '<input type="hidden" name="view" value="' . $e($view) . '">'
+    . ($embed ? '<input type="hidden" name="embed" value="1">' : '')
     . '<div class="col-6 col-md-auto"><label class="form-label">Group</label><select name="group" class="form-select form-select-sm">'
     . $opt(Stats::groupOptions(), $f['group'], 'Loan pool (settings)') . '</select></div>'
     . '<div class="col-6 col-md-auto"><label class="form-label">Model</label><select name="model" class="form-select form-select-sm">'
@@ -183,7 +199,7 @@ echo '<div class="card mb-3 ld-filters ld-noprint"><div class="card-body py-2">'
     . '<div class="col-6 col-md-auto ld-custom"><label class="form-label">To</label><input type="date" name="to" class="form-control form-control-sm" value="' . $e($to->format('Y-m-d')) . '"></div>'
     . '<div class="col-6 col-md-auto"><label class="form-label">Overdue after (days)</label><input type="number" min="1" max="365" name="days" class="form-control form-control-sm" style="width:110px" value="' . (int) $days . '"></div>'
     . '<div class="col-auto"><button class="btn btn-sm btn-primary"><i class="ti ti-filter me-1"></i>Apply</button>'
-    . ' <a class="btn btn-sm btn-link" href="' . $e($self) . '">Reset</a></div>'
+    . ' <a class="btn btn-sm btn-link" href="' . $e($self . ($embed ? '?embed=1' : '')) . '">Reset</a></div>'
     . '</form></div></div>';
 
 /* active filters */
@@ -205,7 +221,7 @@ foreach ($chips as $c) {
 echo '</div>';
 
 if (!Settings::isConfigured()) {
-    echo '<div class="alert alert-warning"><div>The statuses are not set yet - open the <a href="' . $e($cfgUrl) . '">settings</a> and choose which status means <b>on loan</b>, <b>available</b> and <b>damaged</b>.</div></div>';
+    echo '<div class="alert alert-warning"><div>The statuses are not set yet - open the <a href="' . $e($cfgUrl) . '"' . $top . '>settings</a> and choose which status means <b>on loan</b>, <b>available</b> and <b>damaged</b>.</div></div>';
 }
 if ($pool === [] && Settings::ids('groups') !== []) {
     echo '<div class="alert alert-info"><div>No computers are in the selected loan group(s).</div></div>';
@@ -283,7 +299,7 @@ if ($rows === []) {
         if ($r['kind'] === 'loaned' && $r['days'] !== null) {
             $cls = $r['days'] > 2 * $days ? 'ld-days-bad' : ($r['days'] > $days ? 'ld-days-warn' : '');
         }
-        echo '<tr><td><a href="' . $e($compUrl . $r['id']) . '">' . $e($r['name'] !== '' ? $r['name'] : '#' . $r['id']) . '</a></td>'
+        echo '<tr><td><a href="' . $e($compUrl . $r['id']) . '"' . $top . '>' . $e($r['name'] !== '' ? $r['name'] : '#' . $r['id']) . '</a></td>'
             . '<td>' . $e($r['serial']) . '</td><td>' . $e($r['model']) . '</td>'
             . '<td><span class="ld-dot" style="background:' . Chart::COLORS[$r['kind']] . '"></span>' . $e($r['state']) . '</td>'
             . '<td>' . $e($r['user']) . '</td><td>' . $e($r['email']) . '</td><td>' . $e($r['location']) . '</td>'
@@ -327,4 +343,22 @@ function ldFilter(q) {
 </script>
 JS;
 
-Html::footer();
+if ($embed) {
+    // fit the Home page frame to the content
+    echo <<<JS
+<script>
+(function () {
+    document.body.classList.add('ld-embed');
+    var frame = window.frameElement;
+    if (!frame) { return; }
+    function fit() { frame.style.height = (document.documentElement.scrollHeight + 4) + 'px'; }
+    if (window.ResizeObserver) { new ResizeObserver(fit).observe(document.body); }
+    window.addEventListener('load', fit);
+    fit();
+})();
+</script>
+JS;
+    Html::popFooter();
+} else {
+    Html::footer();
+}
