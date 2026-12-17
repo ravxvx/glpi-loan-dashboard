@@ -31,6 +31,11 @@ foreach ($DB->request(['SELECT' => ['id', 'completename'], 'FROM' => 'glpi_state
     $states[(int) $s['id']] = (string) $s['completename'];
 }
 
+$profiles = [];
+foreach ($DB->request(['SELECT' => ['id', 'name'], 'FROM' => 'glpi_profiles', 'ORDER' => 'name']) as $p) {
+    $profiles[(int) $p['id']] = (string) $p['name'];
+}
+
 $checks = static function (string $name, array $options, array $selected) use ($e): string {
     if ($options === []) {
         return '<div class="text-muted">None defined in GLPI yet.</div>';
@@ -59,6 +64,9 @@ echo '<h4>Loan pool (groups)</h4><p class="text-muted">Computers in these groups
     . $checks('available', $states, $v['available']) . '</div>'
     . '<div class="mb-3"><label class="form-label"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#d63939"></span> Damaged / in repair</label>'
     . $checks('damaged', $states, $v['damaged']) . '</div>'
+    . '<hr><h4>Home page</h4><p class="text-muted">Profiles that see a <b>Loan Dashboard</b> tab on the Home page, next to Personal View / Global View. '
+    . 'These profiles can also open the dashboard from Tools, even without the right to view computers.</p>'
+    . $checks('home_profiles', $profiles, $v['home_profiles'])
     . '<hr><h4>Privacy</h4>'
     . '<label class="form-check"><input class="form-check-input" type="checkbox" name="show_emails" value="1"' . ($v['show_emails'] ? ' checked' : '') . '>'
     . '<span class="form-check-label">Show full student e-mail addresses (otherwise shown as <code>cb***77@school.ie</code>)</span></label>'

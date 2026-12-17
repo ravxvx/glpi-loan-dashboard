@@ -5,14 +5,16 @@
  * Dashboard and reports for school loan devices: totals, on loan / available / damaged,
  * charts by status and model, loans per month, list of devices currently on loan, CSV export.
  * Page: Tools > Loan Dashboard. Cards can also be added to GLPI's own dashboard.
+ * Home page: optional "Loan Dashboard" tab next to Personal View / Global View, for chosen profiles.
  * Settings: Setup > Plugins > Loan Dashboard (wrench icon).
  */
 
 use Glpi\Plugin\Hooks;
 use GlpiPlugin\Loandashboard\Cards;
+use GlpiPlugin\Loandashboard\HomeTab;
 use GlpiPlugin\Loandashboard\Menu;
 
-define('PLUGIN_LOANDASHBOARD_VERSION', '1.1.0');
+define('PLUGIN_LOANDASHBOARD_VERSION', '1.2.0');
 
 function plugin_init_loandashboard()
 {
@@ -27,6 +29,9 @@ function plugin_init_loandashboard()
     $PLUGIN_HOOKS[Hooks::CONFIG_PAGE]['loandashboard']     = 'front/config.form.php';
     $PLUGIN_HOOKS[Hooks::MENU_TOADD]['loandashboard']      = ['tools' => Menu::class];
     $PLUGIN_HOOKS[Hooks::DASHBOARD_CARDS]['loandashboard'] = [Cards::class, 'register'];
+
+    // Home page (front/central.php) tab - shown only to the profiles chosen in the settings
+    Plugin::registerClass(HomeTab::class, ['addtabon' => ['Central']]);
 }
 
 function plugin_version_loandashboard()

@@ -3,7 +3,6 @@
 namespace GlpiPlugin\Loandashboard;
 
 use CommonGLPI;
-use Session;
 
 /**
  * Menu entry: Tools > Loan Dashboard.
@@ -28,7 +27,7 @@ class Menu extends CommonGLPI
 
     public static function canView(): bool
     {
-        return Session::haveRight('computer', READ);
+        return Settings::canViewDashboard();
     }
 
     public static function getSearchURL($full = true)
