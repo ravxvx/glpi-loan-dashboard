@@ -13,7 +13,16 @@ class Settings
 {
     public const CONTEXT = 'plugin:loandashboard';
 
-    public const KEYS = ['groups', 'available', 'loaned', 'damaged', 'show_emails', 'home_profiles'];
+    public const KEYS = ['groups', 'available', 'loaned', 'damaged', 'show_emails', 'home_profiles', 'home_position'];
+
+    /** Where the Home page tab goes (value => label). */
+    public const POSITIONS = [
+        'first'     => 'First (before Dashboard)',
+        'after:0'   => 'After Dashboard',
+        'after:1'   => 'After Personal View',
+        'after:3'   => 'After Global View',
+        'last'      => 'Last (before All)',
+    ];
 
     /** Lists of ids stored as JSON. */
     private const ID_LISTS = ['groups', 'available', 'loaned', 'damaged', 'home_profiles'];
@@ -41,6 +50,8 @@ class Settings
                 $v[$k] = is_array($ids) ? array_values(array_unique(array_map('intval', $ids))) : [];
             }
             $v['show_emails'] = (string) ($raw['show_emails'] ?? '0') === '1';
+            $pos = (string) ($raw['home_position'] ?? 'first');
+            $v['home_position'] = isset(self::POSITIONS[$pos]) ? $pos : 'first';
             self::$cache = $v;
         }
         return self::$cache;
@@ -60,6 +71,8 @@ class Settings
             $values[$k] = json_encode(array_values(array_filter(array_unique(array_map('intval', $ids)))));
         }
         $values['show_emails'] = !empty($input['show_emails']) ? '1' : '0';
+        $pos = (string) ($input['home_position'] ?? 'first');
+        $values['home_position'] = isset(self::POSITIONS[$pos]) ? $pos : 'first';
         Config::setConfigurationValues(self::CONTEXT, $values);
         self::$cache = null;
     }
