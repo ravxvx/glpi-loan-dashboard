@@ -14,7 +14,7 @@ use GlpiPlugin\Loandashboard\Cards;
 use GlpiPlugin\Loandashboard\HomeTab;
 use GlpiPlugin\Loandashboard\Menu;
 
-define('PLUGIN_LOANDASHBOARD_VERSION', '1.2.0');
+define('PLUGIN_LOANDASHBOARD_VERSION', '1.3.0');
 
 function plugin_init_loandashboard()
 {
@@ -32,6 +32,8 @@ function plugin_init_loandashboard()
 
     // Home page (front/central.php) tab - shown only to the profiles chosen in the settings
     Plugin::registerClass(HomeTab::class, ['addtabon' => ['Central']]);
+    // moves that tab to the position chosen in the settings (no-op on other pages)
+    $PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]['loandashboard'] = ['front/hometab.php'];
 }
 
 function plugin_version_loandashboard()
